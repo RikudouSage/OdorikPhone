@@ -91,6 +91,8 @@ class SettingsViewModel
 
     val autoRecordCalls = MutableLiveData<Boolean>()
 
+    val enableVuMeters = MutableLiveData<Boolean>()
+
     val showRingtonePickerEvent = MutableLiveData<Event<Uri?>>()
 
     // Conversations settings
@@ -263,8 +265,8 @@ class SettingsViewModel
     val fileSharingServerUrl = MutableLiveData<String>()
     val logsSharingServerUrl = MutableLiveData<String>()
     val createEndToEndEncryptedConferences = MutableLiveData<Boolean>()
-    val enableVuMeters = MutableLiveData<Boolean>()
-    val enableAdvancedCallStats = MutableLiveData<Boolean>()
+    val advancedCallStatsEnabled = MutableLiveData<Boolean>()
+    val telecomManagerDisabled = MutableLiveData<Boolean>()
     val pushCompatibleDomainsList = MutableLiveData<String>()
 
     private val coreListener = object : CoreListenerStub() {
@@ -403,7 +405,8 @@ class SettingsViewModel
             logsSharingServerUrl.postValue(core.logCollectionUploadServerUrl)
             createEndToEndEncryptedConferences.postValue(corePreferences.createEndToEndEncryptedMeetingsAndGroupCalls)
             enableVuMeters.postValue(corePreferences.showMicrophoneAndSpeakerVuMeters)
-            enableAdvancedCallStats.postValue(corePreferences.showAdvancedCallStats)
+            advancedCallStatsEnabled.postValue(corePreferences.showAdvancedCallStats)
+            telecomManagerDisabled.postValue(!corePreferences.useTelecomManager)
 
             val domainsListBuilder = StringBuilder()
             val domainsArray = corePreferences.pushNotificationCompatibleDomains
@@ -809,12 +812,12 @@ class SettingsViewModel
                 tunnel?.cleanServers()
 
                 val config = Factory.instance().createTunnelConfig()
-                config.host = tunnelMainHost.value.orEmpty()
+                config.host = tunnelMainHost.value.orEmpty().trim()
                 config.port = tunnelMainPort.value?.toInt() ?: 0
 
                 tunnel?.isDualModeEnabled = tunnelDualMode.value == true
                 if (tunnelDualMode.value == true) {
-                    config.host2 = tunnelDualHost.value.orEmpty()
+                    config.host2 = tunnelDualHost.value.orEmpty().trim()
                     config.port2 = tunnelDualPort.value?.toInt() ?: 0
                 }
 
@@ -1215,7 +1218,7 @@ class SettingsViewModel
     fun toggleDeveloperSettings() {
         val newValue = showDeveloperSettings.value == false
 
-        coreContext.postOnCoreThread { core ->
+        coreContext.postOnCoreThread {
             corePreferences.showDeveloperSettings = newValue
             showDeveloperSettings.postValue(newValue)
         }
@@ -1243,7 +1246,7 @@ class SettingsViewModel
     fun toggleConferencesEndToEndEncryption() {
         val newValue = createEndToEndEncryptedConferences.value == false
 
-        coreContext.postOnCoreThread { core ->
+        coreContext.postOnCoreThread {
             corePreferences.createEndToEndEncryptedMeetingsAndGroupCalls = newValue
             createEndToEndEncryptedConferences.postValue(newValue)
         }
@@ -1253,7 +1256,7 @@ class SettingsViewModel
     fun toggleEnableVuMeters() {
         val newValue = enableVuMeters.value == false
 
-        coreContext.postOnCoreThread { core ->
+        coreContext.postOnCoreThread {
             corePreferences.showMicrophoneAndSpeakerVuMeters = newValue
             enableVuMeters.postValue(newValue)
         }
@@ -1261,17 +1264,32 @@ class SettingsViewModel
 
     @UiThread
     fun toggleEnableAdvancedCallStats() {
-        val newValue = enableAdvancedCallStats.value == false
+        val newValue = advancedCallStatsEnabled.value == false
 
-        coreContext.postOnCoreThread { core ->
+        coreContext.postOnCoreThread {
             corePreferences.showAdvancedCallStats = newValue
-            enableAdvancedCallStats.postValue(newValue)
+            advancedCallStatsEnabled.postValue(newValue)
+        }
+    }
+
+    @UiThread
+    fun toggleDisableTelecomManager() {
+        val newValue = telecomManagerDisabled.value == false
+
+        coreContext.postOnCoreThread {
+            corePreferences.useTelecomManager = !newValue
+            if (newValue) {
+                coreContext.telecomManager.disable()
+            } else {
+                coreContext.telecomManager.enable()
+            }
+            telecomManagerDisabled.postValue(newValue)
         }
     }
 
     @UiThread
     fun updatePushCompatibleDomainsList() {
-        coreContext.postOnCoreThread { core ->
+        coreContext.postOnCoreThread {
             val flatValue = pushCompatibleDomainsList.value.orEmpty().trim()
             Log.d("$TAG Updating push compatible domains list using user input [$flatValue]")
             val newList = flatValue.split(",").toTypedArray()

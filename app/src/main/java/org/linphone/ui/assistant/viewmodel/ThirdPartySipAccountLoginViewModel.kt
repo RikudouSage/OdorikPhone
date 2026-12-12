@@ -192,7 +192,7 @@ class ThirdPartySipAccountLoginViewModel
             }
             val useSecureScheme = selectedTransport == TransportType.Tls
 
-            // Remove sip: in front of domain, just in case...
+            // Remove sip: or sips: in front of domain, just in case...
             val domainValue = domain.value.orEmpty().trim()
             val domainWithoutSip = if (domainValue.startsWith("sip:")) {
                 domainValue.substring("sip:".length)
